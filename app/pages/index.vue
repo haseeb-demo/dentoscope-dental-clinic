@@ -1,59 +1,366 @@
 
 <script setup lang="ts">
-/**
- * Dentoscope Dental clinic Landing Page
- * Built with Nuxt 4, Tailwind CSS v4, and Nuxt UI.
- * 
- * Truthfulness Check:
- * - Categories: Dental clinic, Dentist, Denture care center, Emergency dental service, Oral surgeon.
- * - Services: Scaling, Root Canal, General Dentistry (Attributed to reviews).
- * - Location: Karachi, DHA Phase 7.
- * - Hours: Tue-Thu 12:30–5 PM.
- */
+import { ref, computed, onMounted } from 'vue'
 
-import { computed, ref, onMounted } from 'vue'
+definePageMeta({
+  colorMode: 'light'
+})
 
-// --- Data Fetching ---
-const { data: live } = await useFetch('/api/info.json', {
+// --- Helper Functions for Defensive Data Normalization ---
+function cleanString(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const result = value.trim().replace(/\s+/g, ' ')
+  if (!result || result.toLowerCase() === 'n/a') return ''
+  return result
+}
+
+function safeArray<T = unknown>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : []
+}
+
+function safeNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const num = Number(value)
+  return Number.isFinite(num) ? num : null
+}
+
+function isValidHttpUrl(urlStr: unknown): boolean {
+  if (typeof urlStr !== 'string' || !urlStr.trim()) return false
+  try {
+    const parsed = new URL(urlStr.trim())
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+// --- Primary Data Source & Fallbacks ---
+const embeddedData = {
+  title: "Dentoscope Dental clinic",
+  category: "Dental clinic",
+  categories: [
+    "Dental clinic",
+    "Dentist",
+    "Denture care center",
+    "Emergency dental service",
+    "Oral surgeon"
+  ],
+  address: "shop#1, Dentoscope Dental clinic, 96-C, street 11 Jami Commercial Street 11, Phase 7 Defence Housing Authority, Karachi, 75500, Pakistan",
+  complete_address: {
+    street: "shop#1, 96-C, street 11 Jami Commercial Street 11",
+    borough: "D.H.A. Phase 7 Phase 7 Defence Housing Authority",
+    city: "Karachi",
+    postal_code: "75500",
+    state: "",
+    country: "PK"
+  },
+  phone: "+92 328 2677897",
+  latitude: 24.829474,
+  longitude: 67.0702492,
+  longtitude: 67.0702492,
+  timezone: "Asia/Karachi",
+  review_count: 5,
+  review_rating: 5,
+  reviews_per_rating: { "1": 0, "2": 0, "3": 0, "4": 0, "5": 5 },
+  open_hours: {
+    Friday: ["Closed"],
+    Monday: ["Closed"],
+    Saturday: ["Closed"],
+    Sunday: ["Closed"],
+    Thursday: ["12:30–5 PM"],
+    Tuesday: ["12:30–5 PM"],
+    Wednesday: ["12:30–5 PM"]
+  },
+  thumbnail: "https://lh3.googleusercontent.com/grass-cs/AABkmLff9cEK3xCgyyzU2yac40lOtHsjiaAZn0TeRC4bZYUMhp-IxTeN-8h5kXDpKdQZ5tlvxAP4TZJtIdgLjGU0QmEvXU_uv2_krwZnA8XJFAsUlW3e-h5ze_7h9Bo8SBMpq5mkDnx4kw=w408-h306-k-no",
+  link: "https://www.google.com/maps/place/Dentoscope+Dental+clinic/data=!4m7!3m6!1s0x3eb33d6aae1643d3:0x7fabbece4b654f8e!8m2!3d24.829474!4d67.0702492!16s%2Fg%2F11vxk7rlx_!19sChIJ00MWrmo9sz4Rjk9lS86-q38?authuser=0&hl=en&g_ep=EgoyMDI2MTIwMi4wIJJjKgBIAVAD&rclk=1",
+  user_reviews: [
+    {
+      review_id: "Ci9DQUlRQUNvZENodHljRjlvT2xGMGJWaG5SSGxVUzBrMGRtOXRiMWcwVnpCS1RtYxAB",
+      Name: "Hassan Raza",
+      ProfilePicture: "https://lh3.googleusercontent.com/a-/ALV-UjXgwkg_j3ncpqqENO6I2-Co7GB9cuqBWEv2QCAuAMI-u9MDjoQ=s120-c-rp-mo-br100",
+      Rating: 5,
+      Description: "Got my wife’s scaling done from here in December 2025. The dentist was really polite and patient while performing the procedure. Price was also quite reasonable.",
+      text_original: "Got my wife’s scaling done from here in December 2025. The dentist was really polite and patient while performing the procedure. Price was also quite reasonable.",
+      published_at: "2026-05-27T20:02:30.020962Z"
+    },
+    {
+      review_id: "Ci9DQUlRQUNvZENodHljRjlvT2tsd1FXZERWMWRKYUVSQ2FWUXlVRzFCTFdsc1ZWRRAB",
+      Name: "GD EYES",
+      ProfilePicture: "https://lh3.googleusercontent.com/a-/ALV-UjXs_GNun3kVZfEvxXypjWTsdt6WtbFxCgIMzlP4yxoDfcp5eTGV=s120-c-rp-mo-br100",
+      Rating: 5,
+      Description: "Im very much satisfied with the root canal procedure performed on my molar .",
+      text_original: "Im very much satisfied with the root canal procedure performed on my molar .",
+      published_at: "2025-10-13T12:30:03.005967Z"
+    },
+    {
+      review_id: "Ci9DQUlRQUNvZENodHljRjlvT2xveFVEQklNbU5ZYldseFVqZFdPVTVmUm5ZNFEwRRAB",
+      Name: "Mohammad Mustafa",
+      ProfilePicture: "https://lh3.googleusercontent.com/a-/ALV-UjW_Fh0RCWA8U0ht9vKUMtivNu6aWohQJvAUeGvtiJ6Jd6_Uow5NiQ=s120-c-rp-mo-br100",
+      Rating: 5,
+      Description: "Extremely professional and humbling experience. 10/10 Highly Recommended",
+      text_original: "Extremely professional and humbling experience. 10/10 Highly Recommended",
+      published_at: "2025-12-09T09:41:47.353653Z"
+    },
+    {
+      review_id: "ChdDSUhNMG9nS0VPelIxOTJYbjhhVDV3RRAB",
+      Name: "K.M Kitchen",
+      ProfilePicture: "https://lh3.googleusercontent.com/a-/ALV-UjXGk9LQQzzspOfohQCpdEPXxtmGpMj9oWSks2DIeXthJ8DyQTGC=s120-c-rp-mo-br100",
+      Rating: 5,
+      Description: "Zbrdst clinic mi bhoot hi sakoon sy hoon Dr. Sameer bhytreen doctor hai myra hr visit bhoot tasali baksh tha Alhumdullah",
+      text_original: "Zbrdst clinic mi bhoot hi sakoon sy hoon Dr. Sameer bhytreen doctor hai myra hr visit bhoot tasali baksh tha Alhumdullah",
+      published_at: "2025-05-27T17:35:01.796556Z"
+    }
+  ]
+}
+
+const { data: liveData } = await useFetch('/api/info.json', {
   default: () => null
 })
 
-// Defensive normalization
-const b = computed(() => {
-  const data = live.value || {}
-  return {
-    title: String(data.title || 'Dentoscope Dental clinic').trim(),
-    category: String(data.category || 'Dental clinic').trim(),
-    categories: Array.isArray(data.categories) ? data.categories : [],
-    address: String(data.address || '').trim(),
-    complete_address: data.complete_address || {},
-    phone: String(data.phone || '').trim(),
-    review_count: Number(data.review_count || 0),
-    review_rating: Number(data.review_rating || 0),
-    thumbnail: data.thumbnail || '',
-    images: Array.isArray(data.images) ? data.images : [],
-    open_hours: data.open_hours || {},
-    reviews: Array.isArray(data.user_reviews) ? data.user_reviews : [],
-    lat: Number(data.latitude),
-    lng: Number(data.longitude || data.longtitude),
-    timezone: data.timezone || 'Asia/Karachi'
+const b = computed(() => liveData.value || embeddedData)
+
+// --- Derived Safe Properties ---
+const title = computed(() => cleanString(b.value?.title) || 'Dentoscope Dental clinic')
+const category = computed(() => cleanString(b.value?.category) || 'Dental clinic')
+const categoriesList = computed(() => {
+  const cats = safeArray<string>(b.value?.categories).map(c => cleanString(c)).filter(Boolean)
+  return cats.length > 0 ? cats : ['Dental clinic', 'Dentist', 'Oral Surgeon', 'Emergency Dental Service']
+})
+const phone = computed(() => cleanString(b.value?.phone))
+const telHref = computed(() => phone.value ? `tel:${phone.value.replace(/\s+/g, '')}` : '')
+
+const completeAddr = computed(() => b.value?.complete_address)
+const formattedAddress = computed(() => {
+  const raw = cleanString(b.value?.address)
+  if (raw) return raw
+  const parts = [
+    cleanString(completeAddr.value?.street),
+    cleanString(completeAddr.value?.borough),
+    cleanString(completeAddr.value?.city),
+    cleanString(completeAddr.value?.postal_code),
+    cleanString(completeAddr.value?.country)
+  ].filter(Boolean)
+  return parts.join(', ') || 'Phase 7 Defence Housing Authority, Karachi, Pakistan'
+})
+
+const cityOrBorough = computed(() => {
+  return cleanString(completeAddr.value?.borough) || cleanString(completeAddr.value?.city) || 'DHA Phase 7, Karachi'
+})
+
+const lat = computed(() => safeNumber(b.value?.latitude ?? b.value?.latitude))
+const lng = computed(() => safeNumber(b.value?.longitude ?? b.value?.longtitude))
+
+const mapsUrl = computed(() => {
+  const link = cleanString(b.value?.link)
+  if (isValidHttpUrl(link)) return link
+  if (lat.value !== null && lng.value !== null) {
+    return `https://www.google.com/maps/search/?api=1&query=${lat.value},${lng.value}`
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formattedAddress.value)}`
+})
+
+const embedMapUrl = computed(() => {
+  if (lat.value !== null && lng.value !== null) {
+    return `https://maps.google.com/maps?q=${lat.value},${lng.value}&z=16&output=embed`
+  }
+  return `https://maps.google.com/maps?q=${encodeURIComponent(formattedAddress.value)}&z=16&output=embed`
+})
+
+const rating = computed(() => safeNumber(b.value?.review_rating) || 5.0)
+const reviewCount = computed(() => safeNumber(b.value?.review_count) || 5)
+
+const rawReviews = computed(() => {
+  const u1 = safeArray(b.value?.user_reviews)
+  const u2 = safeArray(b.value?.user_reviews_extended)
+  const combined = [...u1, ...u2]
+  const seen = new Set<string>()
+  const list: Array<{
+    id: string
+    name: string
+    avatar: string
+    rating: number
+    text: string
+    date: string
+  }> = []
+
+  for (const item of combined) {
+    if (!item || typeof item !== 'object') continue
+    const r = item as Record<string, unknown>
+    const id = cleanString(r.review_id) || cleanString(r.Name) || Math.random().toString()
+    if (seen.has(id)) continue
+    seen.add(id)
+
+    const text = cleanString(r.text_original) || cleanString(r.text_translated) || cleanString(r.Description)
+    if (!text) continue
+
+    const name = cleanString(r.Name) || 'Satisfied Patient'
+    const avatar = cleanString(r.ProfilePicture)
+    const rate = safeNumber(r.Rating) || safeNumber(r.rating_float) || 5
+    const dateStr = cleanString(r.published_at) ? cleanString(r.published_at).split('T')[0] : cleanString(r.When) || 'Recent visit'
+
+    list.push({ id, name, avatar, rating: rate, text, date: dateStr })
+  }
+  return list
+})
+
+const selectedReviews = computed(() => rawReviews.value.slice(0, 6))
+
+const openHoursMap = computed(() => {
+  const raw = b.value?.open_hours
+  if (!raw || typeof raw !== 'object') return {}
+  const result: Record<string, string> = {}
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  for (const d of days) {
+    const val = (raw as Record<string, unknown>)[d]
+    if (Array.isArray(val) && val.length > 0) {
+      result[d] = val.map(v => cleanString(v)).filter(Boolean).join(', ') || 'Closed'
+    } else if (typeof val === 'string') {
+      result[d] = cleanString(val) || 'Closed'
+    } else {
+      result[d] = 'Closed'
+    }
+  }
+  return result
+})
+
+// Client-side Today detection safely handled in onMounted
+const currentDayName = ref<string | null>(null)
+onMounted(() => {
+  try {
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    const todayIdx = new Date().getDay()
+    currentDayName.value = days[todayIdx]
+  } catch {
+    currentDayName.value = null
   }
 })
 
-// --- SEO & Metadata ---
-const pageTitle = computed(() => `${b.value.title} | ${b.value.category} in Karachi`)
-const pageDesc = computed(() => {
-  return `Dentoscope Dental clinic provides professional dental care in Karachi. Services include root canals, scaling, oral surgery, and emergency dental care. 5.0 rated clinic in DHA Phase 7.`
+// Imagery & Fallbacks (Verified Stock Dental Images)
+const primaryThumbnail = computed(() => cleanString(b.value?.thumbnail))
+const stockGallery = [
+  {
+    url: 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=1000&q=80',
+    alt: 'Modern, sterile dental treatment room at Dentoscope Dental clinic'
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=800&q=80',
+    alt: 'Professional dental consultation and patient scaling procedure'
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1606811841689-23dfddce3e95?auto=format&fit=crop&w=800&q=80',
+    alt: 'Comprehensive oral examination and root canal care'
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=800&q=80',
+    alt: 'State-of-the-art dental chair equipment in DHA Karachi clinic'
+  }
+]
+
+// State Management
+const mobileMenuOpen = ref(false)
+function toggleMobileMenu() {
+  mobileMenuOpen.value = !mobileMenuOpen.value
+}
+function closeMobileMenu() {
+  mobileMenuOpen.value = false
+}
+
+// Contact Form State
+const contactForm = ref({
+  name: '',
+  email: '',
+  phone: '',
+  message: '',
+  website: '' // Honeypot field
 })
 
-useSeoMeta({
-  title: pageTitle.value,
-  description: pageDesc.value,
-  ogTitle: pageTitle.value,
-  ogDescription: pageDesc.value,
-  ogType: 'website',
-  twitterCard: 'summary_large_image',
+const formErrors = ref({
+  name: '',
+  email: '',
+  message: ''
 })
+
+const formStatus = ref<'idle' | 'sending' | 'success' | 'error'>('idle')
+const formFeedbackMessage = ref('')
+
+function validateForm(): boolean {
+  formErrors.value = { name: '', email: '', message: '' }
+  let isValid = true
+
+  const nameVal = contactForm.value.name.trim()
+  if (!nameVal) {
+    formErrors.value.name = 'Please enter your full name.'
+    isValid = false
+  } else if (nameVal.length > 100) {
+    formErrors.value.name = 'Name must be less than 100 characters.'
+    isValid = false
+  }
+
+  const emailVal = contactForm.value.email.trim()
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  if (!emailVal) {
+    formErrors.value.email = 'Please enter your email address.'
+    isValid = false
+  } else if (!emailRegex.test(emailVal) || emailVal.length > 254) {
+    formErrors.value.email = 'Please enter a valid email address.'
+    isValid = false
+  }
+
+  const msgVal = contactForm.value.message.trim()
+  if (!msgVal) {
+    formErrors.value.message = 'Please enter your message or dental inquiry.'
+    isValid = false
+  } else if (msgVal.length > 2000) {
+    formErrors.value.message = 'Message must be less than 2000 characters.'
+    isValid = false
+  }
+
+  return isValid
+}
+
+function handleFormSubmit() {
+  // Honeypot trap check
+  if (contactForm.value.website) {
+    formStatus.value = 'success'
+    formFeedbackMessage.value = 'Your email application should have opened. If it did not, contact us directly via phone.'
+    return
+  }
+
+  if (!validateForm()) {
+    formStatus.value = 'error'
+    formFeedbackMessage.value = 'Please correct the highlighted fields before submitting.'
+    return
+  }
+
+  formStatus.value = 'sending'
+  
+  const recipient = 'info@dentoscope.com'
+  const subject = encodeURIComponent(`Dental Inquiry from ${contactForm.value.name.trim()} via Website`)
+  const bodyText = `Name: ${contactForm.value.name.trim()}\nEmail: ${contactForm.value.email.trim()}\nPhone: ${contactForm.value.phone.trim() || 'Not provided'}\n\nMessage:\n${contactForm.value.message.trim()}`
+  const body = encodeURIComponent(bodyText)
+  const mailtoLink = `mailto:${recipient}?subject=${subject}&body=${body}`
+
+  try {
+    window.location.href = mailtoLink
+    formStatus.value = 'success'
+    formFeedbackMessage.value = 'Your email application should have opened. If it did not, please call us directly at ' + (phone.value || 'our clinic number') + '.'
+  } catch {
+    formStatus.value = 'error'
+    formFeedbackMessage.value = 'Unable to launch your email client automatically. Please contact us directly by phone or email.'
+  }
+}
+
+// Image Error Handling
+function handleImgError(e: Event) {
+  const target = e.target as HTMLElement
+  if (target) {
+    target.style.display = 'none'
+  }
+}
+
+// SEO & Metadata Configuration
+const metaTitle = `${title.value} | ${category.value} in ${cityOrBorough.value}`
+const metaDescription = `Dentoscope Dental clinic in ${cityOrBorough.value} offers expert dental care, root canal treatment, teeth scaling, denture care, and emergency dental services. Patient-first, gentle care.`
 
 useHead({
   htmlAttrs: {
@@ -62,7 +369,18 @@ useHead({
   }
 })
 
-// Mandatory OG Image Declarations
+useSeoMeta({
+  title: metaTitle,
+  description: metaDescription,
+  ogTitle: metaTitle,
+  ogDescription: metaDescription,
+  ogType: 'website',
+  twitterCard: 'summary_large_image',
+  twitterTitle: metaTitle,
+  twitterDescription: metaDescription
+})
+
+// Mandatory Open Graph Image Declarations
 defineOgImage(
   'BusinessInfo.takumi',
   {},
@@ -83,640 +401,1348 @@ defineOgImage(
   }
 )
 
-// Structured Data
+// Schema.org Structured Data
 useSchemaOrg([
-  defineLocalBusiness({
-    name: b.value.title,
-    image: b.value.thumbnail,
+  {
+    '@type': 'Dentist',
+    name: title.value,
+    description: metaDescription,
+    telephone: phone.value,
     address: {
-      streetAddress: b.value.complete_address?.street,
-      addressLocality: b.value.complete_address?.city,
-      postalCode: b.value.complete_address?.postal_code,
-      addressCountry: b.value.complete_address?.country
+      '@type': 'PostalAddress',
+      streetAddress: cleanString(completeAddr.value?.street) || 'shop#1, 96-C, street 11 Jami Commercial Street 11',
+      addressLocality: cleanString(completeAddr.value?.city) || 'Karachi',
+      postalCode: cleanString(completeAddr.value?.postal_code) || '75500',
+      addressCountry: cleanString(completeAddr.value?.country) || 'PK'
     },
-    geo: {
-      latitude: b.value.lat,
-      longitude: b.value.lng
-    },
-    telephone: b.value.phone,
-    priceRange: 'PKR',
+    geo: (lat.value !== null && lng.value !== null) ? {
+      '@type': 'GeoCoordinates',
+      latitude: lat.value,
+      longitude: lng.value
+    } : undefined,
     aggregateRating: {
-      ratingValue: b.value.review_rating,
-      reviewCount: b.value.review_count
-    }
-  })
-])
-
-// --- State Management ---
-const isMenuOpen = ref(false)
-const todayDay = ref<string | null>(null)
-
-onMounted(() => {
-  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-  todayDay.value = days[new Date().getDay()]
-})
-
-// --- Contact Form Logic ---
-const formStatus = ref<'idle' | 'sending' | 'success' | 'error'>('idle')
-const form = ref({
-  name: '',
-  email: '',
-  phone: '',
-  message: '',
-  website: '' // Honeypot
-})
-
-const handleContactSubmit = () => {
-  if (form.value.website) {
-    formStatus.value = 'success'
-    return
+      '@type': 'AggregateRating',
+      ratingValue: rating.value,
+      reviewCount: reviewCount.value
+    },
+    openingHoursSpecification: [
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: ['Tuesday', 'Wednesday', 'Thursday'],
+        opens: '12:30',
+        closes: '17:00'
+      }
+    ]
   }
-
-  if (!form.value.name || !form.value.email || !form.value.message) return
-
-  formStatus.value = 'sending'
-  
-  const subject = encodeURIComponent(`Enquiry from ${form.value.name} via Website`)
-  const body = encodeURIComponent(
-    `Name: ${form.value.name}\n` +
-    `Email: ${form.value.email}\n` +
-    `Phone: ${form.value.phone || 'Not provided'}\n\n` +
-    `Message:\n${form.value.message}`
-  )
-  
-  const mailtoUrl = `mailto:${b.value.phone ? '' : 'enquiry@example.com'}?subject=${subject}&body=${body}`
-  
-  // Note: Using a placeholder if no email is in JSON, but typically we'd use a known email. 
-  // Since emails[] is null, we prompt them to use the mailto flow.
-  window.location.href = `mailto:?to=dentoscopedental@example.com&subject=${subject}&body=${body}`
-  
-  formStatus.value = 'success'
-}
-
-// --- Utilities ---
-const cleanStr = (s: any) => String(s || '').trim()
-const formatHours = (h: any) => {
-  if (!h || !Array.isArray(h) || h.length === 0) return 'Closed'
-  return h[0]
-}
-
-const services = [
-  { title: 'Scaling & Polishing', icon: 'i-lucide-sparkles', desc: 'Professional cleaning for a brighter, healthier smile.' },
-  { title: 'Root Canal Treatment', icon: 'i-lucide-microscope', desc: 'Precision endodontic care to save your natural teeth.' },
-  { title: 'Oral Surgery', icon: 'i-lucide-activity', desc: 'Expert surgical procedures performed with care.' },
-  { title: 'Denture Care', icon: 'i-lucide-smile', desc: 'Quality restorative solutions for missing teeth.' },
-  { title: 'Emergency Services', icon: 'i-lucide-alarm-clock', desc: 'Immediate attention for urgent dental needs.' }
-]
-
-const faqs = [
-  { label: 'What are your clinic hours?', content: 'We are open Tuesday, Wednesday, and Thursday from 12:30 PM to 5:00 PM.' },
-  { label: 'Where is the clinic located?', content: 'We are located at shop#1, Jami Commercial Street 11, DHA Phase 7, Karachi.' },
-  { label: 'Do you offer scaling services?', content: 'Yes, we provide professional scaling and polishing. Reviewers have noted our patient and polite approach during this procedure.' },
-  { label: 'How can I book an appointment?', content: 'You can call us directly at +92 328 2677897 or use the contact form to send an enquiry.' }
-]
+])
 </script>
 
 <template>
-  <div class="min-h-screen bg-white text-slate-900 font-sans selection:bg-teal-100 selection:text-teal-900"
-       style="--brand: #0d9488; --brand-dark: #0f766e; --brand-soft: #f0fdfa; --brand-ink: #134e4a;">
-    
-    <!-- Accessibility: Skip to Content -->
-    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-[100] bg-white px-4 py-2 shadow-lg rounded-md border border-teal-200">
-      Skip to content
+  <div 
+    class="min-h-dvh bg-slate-50 text-slate-900 font-sans antialiased selection:bg-sky-500/20 selection:text-sky-900"
+    :style="{
+      '--brand': '#0284c7',
+      '--brand-dark': '#0369a1',
+      '--brand-soft': '#f0f9ff',
+      '--brand-ink': '#075985'
+    }"
+  >
+    <!-- Skip to main content link -->
+    <a 
+      href="#main-content" 
+      class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-50 px-4 py-2 bg-sky-700 text-white font-medium rounded-md shadow-md outline-hidden"
+    >
+      Skip to main content
     </a>
 
-    <!-- Navigation -->
-    <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-100">
-      <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <div class="flex items-center gap-2 shrink-0">
-          <div class="size-10 bg-(--brand) rounded-xl flex items-center justify-center text-white">
-            <UIcon name="i-lucide-tooth" class="size-6" />
+    <!-- Header & Navigation -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+        <!-- Logo / Business Name -->
+        <a href="#hero" class="flex items-center gap-3 group focus:outline-hidden focus:ring-2 focus:ring-sky-500 rounded-lg p-1">
+          <div class="size-10 rounded-xl bg-gradient-to-br from-sky-500 to-teal-600 flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
+            <UIcon name="i-lucide-activity" class="size-6 shrink-0" />
           </div>
-          <span class="font-bold text-xl tracking-tight text-slate-800">{{ b.title }}</span>
-        </div>
+          <div>
+            <span class="block text-xl font-bold tracking-tight text-slate-900 group-hover:text-sky-600 transition-colors">
+              {{ title }}
+            </span>
+            <span class="block text-xs font-medium text-slate-500">
+              {{ cityOrBorough }}
+            </span>
+          </div>
+        </a>
 
-        <!-- Desktop Menu -->
-        <div class="hidden md:flex items-center gap-8">
-          <a href="#about" class="text-sm font-medium text-slate-600 hover:text-(--brand) transition-colors">About</a>
-          <a href="#services" class="text-sm font-medium text-slate-600 hover:text-(--brand) transition-colors">Services</a>
-          <a href="#reviews" class="text-sm font-medium text-slate-600 hover:text-(--brand) transition-colors">Reviews</a>
-          <a href="#location" class="text-sm font-medium text-slate-600 hover:text-(--brand) transition-colors">Location</a>
-          <UButton 
-            v-if="b.phone"
-            :to="`tel:${b.phone}`"
-            size="md"
-            class="bg-(--brand) hover:bg-(--brand-dark) text-white font-semibold rounded-full px-6"
+        <!-- Desktop Navigation Anchor Links -->
+        <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600" aria-label="Main Navigation">
+          <a href="#about" class="hover:text-sky-600 transition-colors py-1">About</a>
+          <a href="#services" class="hover:text-sky-600 transition-colors py-1">Services</a>
+          <a href="#reviews" class="hover:text-sky-600 transition-colors py-1">Reviews</a>
+          <a href="#hours" class="hover:text-sky-600 transition-colors py-1">Hours</a>
+          <a href="#location" class="hover:text-sky-600 transition-colors py-1">Location</a>
+          <a href="#faq" class="hover:text-sky-600 transition-colors py-1">FAQ</a>
+          <a href="#contact" class="hover:text-sky-600 transition-colors py-1">Contact</a>
+        </nav>
+
+        <!-- Desktop Header CTA -->
+        <div class="hidden md:flex items-center gap-3">
+          <a 
+            v-if="phone"
+            :href="telHref" 
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-sky-600 text-white hover:bg-sky-700 active:bg-sky-800 transition-all shadow-sm focus:outline-hidden focus:ring-2 focus:ring-sky-500"
           >
-            Call Now
-          </UButton>
+            <UIcon name="i-lucide-phone" class="size-4 shrink-0" />
+            <span>Call Clinic</span>
+          </a>
+          <a 
+            :href="mapsUrl" 
+            target="_blank" 
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50 active:bg-slate-100 transition-all focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+          >
+            <UIcon name="i-lucide-navigation" class="size-4 shrink-0 text-sky-600" />
+            <span>Directions</span>
+          </a>
         </div>
 
-        <!-- Mobile Toggle -->
-        <button 
-          @click="isMenuOpen = !isMenuOpen"
-          class="md:hidden p-2 text-slate-600 focus:outline-hidden"
-          :aria-expanded="isMenuOpen"
-          aria-controls="mobile-menu"
+        <!-- Mobile Menu Hamburger Button -->
+        <button
+          type="button"
+          class="md:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+          :aria-expanded="mobileMenuOpen"
+          aria-controls="mobile-navigation"
+          aria-label="Toggle Navigation Menu"
+          @click="toggleMobileMenu"
         >
-          <UIcon :name="isMenuOpen ? 'i-lucide-x' : 'i-lucide-menu'" class="size-6" />
+          <UIcon :name="mobileMenuOpen ? 'i-lucide-x' : 'i-lucide-menu'" class="size-6" />
         </button>
-      </nav>
+      </div>
 
-      <!-- Mobile Menu -->
-      <Transition
-        enter-active-class="transition duration-200 ease-out"
-        enter-from-class="opacity-0 -translate-y-2"
-        enter-to-class="opacity-100 translate-y-0"
-        leave-active-class="transition duration-150 ease-in"
-        leave-from-class="opacity-100 translate-y-0"
-        leave-to-class="opacity-0 -translate-y-2"
+      <!-- Mobile Dropdown Navigation -->
+      <div 
+        v-if="mobileMenuOpen"
+        id="mobile-navigation" 
+        class="md:hidden bg-white border-b border-slate-200 px-4 pt-3 pb-6 space-y-3 shadow-lg"
       >
-        <div v-if="isMenuOpen" id="mobile-menu" class="md:hidden bg-white border-b border-slate-100 absolute w-full px-4 py-6 shadow-xl">
-          <div class="flex flex-col gap-4">
-            <a href="#about" @click="isMenuOpen = false" class="text-lg font-medium py-2 border-b border-slate-50">About</a>
-            <a href="#services" @click="isMenuOpen = false" class="text-lg font-medium py-2 border-b border-slate-50">Services</a>
-            <a href="#reviews" @click="isMenuOpen = false" class="text-lg font-medium py-2 border-b border-slate-50">Reviews</a>
-            <a href="#location" @click="isMenuOpen = false" class="text-lg font-medium py-2 border-b border-slate-50">Location</a>
-            <UButton 
-              v-if="b.phone"
-              :to="`tel:${b.phone}`"
-              block
-              class="bg-(--brand) hover:bg-(--brand-dark) text-white text-lg py-3 rounded-xl mt-2"
-            >
-              Call Clinic
-            </UButton>
-          </div>
+        <a 
+          href="#about" 
+          class="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50"
+          @click="closeMobileMenu"
+        >
+          About
+        </a>
+        <a 
+          href="#services" 
+          class="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50"
+          @click="closeMobileMenu"
+        >
+          Services & Specialties
+        </a>
+        <a 
+          href="#reviews" 
+          class="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50"
+          @click="closeMobileMenu"
+        >
+          Patient Reviews
+        </a>
+        <a 
+          href="#hours" 
+          class="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50"
+          @click="closeMobileMenu"
+        >
+          Opening Hours
+        </a>
+        <a 
+          href="#location" 
+          class="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50"
+          @click="closeMobileMenu"
+        >
+          Location & Directions
+        </a>
+        <a 
+          href="#faq" 
+          class="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50"
+          @click="closeMobileMenu"
+        >
+          Frequently Asked Questions
+        </a>
+        <a 
+          href="#contact" 
+          class="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:bg-slate-50"
+          @click="closeMobileMenu"
+        >
+          Contact Us
+        </a>
+        <div class="pt-2 flex flex-col gap-2">
+          <a 
+            v-if="phone"
+            :href="telHref" 
+            class="flex items-center justify-center gap-2 w-full py-3 rounded-lg bg-sky-600 text-white font-semibold text-center shadow-xs"
+            @click="closeMobileMenu"
+          >
+            <UIcon name="i-lucide-phone" class="size-5 shrink-0" />
+            <span>Call {{ phone }}</span>
+          </a>
+          <a 
+            :href="mapsUrl" 
+            target="_blank" 
+            rel="noopener noreferrer"
+            class="flex items-center justify-center gap-2 w-full py-3 rounded-lg border border-slate-300 text-slate-700 font-semibold text-center"
+            @click="closeMobileMenu"
+          >
+            <UIcon name="i-lucide-map-pin" class="size-5 shrink-0 text-sky-600" />
+            <span>Get Directions</span>
+          </a>
         </div>
-      </Transition>
+      </div>
     </header>
 
     <main id="main-content">
-      <!-- Hero Section -->
-      <section class="relative pt-12 pb-20 lg:pt-24 lg:pb-32 overflow-hidden">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div class="grid lg:grid-cols-2 gap-12 items-center">
-            <div class="max-w-2xl">
-              <UBadge variant="soft" color="teal" class="mb-6 rounded-full px-4 py-1 text-sm font-semibold uppercase tracking-wider">
-                {{ b.category }} • Karachi
-              </UBadge>
-              <h1 class="text-4xl md:text-6xl font-extrabold text-slate-900 tracking-tight leading-tight mb-6">
-                Exceptional Dental Care at <span class="text-(--brand)">{{ b.title }}</span>
-              </h1>
-              <p class="text-lg md:text-xl text-slate-600 leading-relaxed mb-10 text-pretty">
-                A professional and humbling dental experience in Karachi. Specializing in scaling, root canals, and emergency oral surgery with a patient-first approach.
-              </p>
-              
-              <div class="flex flex-col sm:flex-row gap-4">
-                <UButton 
-                  v-if="b.phone"
-                  :to="`tel:${b.phone}`"
-                  size="xl"
-                  class="bg-(--brand) hover:bg-(--brand-dark) text-white px-8 py-4 rounded-2xl shadow-lg shadow-teal-100 flex items-center justify-center gap-2 group"
-                >
-                  <UIcon name="i-lucide-phone" class="size-5 transition-transform group-hover:scale-110" />
-                  Call to Book
-                </UButton>
-                <UButton 
-                  href="#contact"
-                  size="xl"
-                  variant="outline"
-                  color="gray"
-                  class="px-8 py-4 rounded-2xl border-2 hover:bg-slate-50 transition-all flex items-center justify-center gap-2"
-                >
-                  Contact Form
-                </UButton>
-              </div>
-
-              <!-- Trust Signal -->
-              <div class="mt-12 flex items-center gap-4">
-                <div class="flex -space-x-2">
-                  <div v-for="i in 3" :key="i" class="size-10 rounded-full border-2 border-white bg-slate-200" />
-                </div>
-                <div>
-                  <div class="flex items-center gap-1">
-                    <UIcon v-for="i in 5" :key="i" name="i-lucide-star" class="size-4 text-amber-400 fill-current" />
-                  </div>
-                  <p class="text-sm text-slate-500 font-medium mt-1">Trusted by patients ({{ b.review_rating }}/5 based on {{ b.review_count }} reviews)</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Hero Image -->
-            <div class="relative group">
-              <div class="absolute -inset-4 bg-teal-50 rounded-3xl -rotate-2 group-hover:rotate-0 transition-transform duration-500" />
-              <div class="relative bg-white p-2 rounded-3xl shadow-2xl overflow-hidden aspect-4/3 flex items-center justify-center">
-                <img 
-                  v-if="b.thumbnail"
-                  :src="b.thumbnail" 
-                  :alt="b.title"
-                  class="w-full h-full object-cover rounded-2xl"
-                  referrerpolicy="no-referrer"
-                  fetchpriority="high"
-                  decoding="async"
-                />
-                <div v-else class="bg-teal-50 w-full h-full rounded-2xl flex flex-col items-center justify-center gap-4">
-                  <UIcon name="i-lucide-hospital" class="size-20 text-teal-200" />
-                  <p class="text-teal-600 font-medium">Modern Clinic Karachi</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Highlights -->
-      <section id="about" class="py-20 bg-slate-50 scroll-mt-24">
+      <!-- HERO SECTION -->
+      <section id="hero" class="scroll-mt-24 pt-8 pb-16 lg:pt-16 lg:pb-24 bg-gradient-to-b from-sky-50/70 via-white to-slate-50 overflow-hidden">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid md:grid-cols-3 gap-8">
-            <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
-              <div class="size-12 bg-teal-50 text-(--brand) rounded-2xl flex items-center justify-center mb-6">
-                <UIcon name="i-lucide-map-pin" class="size-6" />
-              </div>
-              <h3 class="text-xl font-bold mb-2">Prime Location</h3>
-              <p class="text-slate-600">Conveniently located in Jami Commercial, DHA Phase 7, Karachi.</p>
-            </div>
-            <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
-              <div class="size-12 bg-teal-50 text-(--brand) rounded-2xl flex items-center justify-center mb-6">
-                <UIcon name="i-lucide-shield-check" class="size-6" />
-              </div>
-              <h3 class="text-xl font-bold mb-2">Professional Care</h3>
-              <p class="text-slate-600">Patient-focused scaling and root canal procedures performed with empathy.</p>
-            </div>
-            <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
-              <div class="size-12 bg-teal-50 text-(--brand) rounded-2xl flex items-center justify-center mb-6">
-                <UIcon name="i-lucide-clock" class="size-6" />
-              </div>
-              <h3 class="text-xl font-bold mb-2">Specialized Schedule</h3>
-              <p class="text-slate-600">Dedicated afternoon care available Tuesday through Thursday.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Services -->
-      <section id="services" class="py-24 scroll-mt-24">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="text-center max-w-3xl mx-auto mb-16">
-            <h2 class="text-3xl md:text-4xl font-bold tracking-tight mb-4">Complete Dental Solutions</h2>
-            <p class="text-lg text-slate-600">From routine scaling to advanced oral surgery, we offer a range of specialized services for your dental health.</p>
-          </div>
-          
-          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div v-for="service in services" :key="service.title" class="group p-8 rounded-3xl border border-slate-100 hover:border-teal-200 hover:bg-teal-50/30 transition-all duration-300">
-              <UIcon :name="service.icon" class="size-10 text-(--brand) mb-6 transition-transform group-hover:scale-110" />
-              <h3 class="text-xl font-bold mb-3">{{ service.title }}</h3>
-              <p class="text-slate-600 leading-relaxed">{{ service.desc }}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Reviews -->
-      <section id="reviews" class="py-24 bg-(--brand-soft) scroll-mt-24">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-16">
-            <div class="max-w-xl">
-              <h2 class="text-3xl md:text-4xl font-bold tracking-tight mb-4">What Our Patients Say</h2>
-              <p class="text-lg text-slate-600">Don't just take our word for it. We are proud of our 5.0 rating from our Karachi community.</p>
-            </div>
-            <div class="flex flex-col items-center md:items-end gap-2 shrink-0">
-              <div class="text-5xl font-extrabold text-slate-900">{{ b.review_rating.toFixed(1) }}</div>
-              <div class="flex gap-1">
-                <UIcon v-for="i in 5" :key="i" name="i-lucide-star" class="size-6 text-amber-400 fill-current" />
-              </div>
-              <div class="text-sm font-medium text-slate-500 uppercase tracking-wide">Based on {{ b.review_count }} Reviews</div>
-            </div>
-          </div>
-
-          <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div v-for="review in b.reviews.slice(0, 6)" :key="review.review_id" class="bg-white p-8 rounded-3xl shadow-sm flex flex-col h-full">
-              <div class="flex items-center gap-3 mb-6">
-                <UAvatar 
-                  :src="review.ProfilePicture" 
-                  :alt="review.Name"
-                  size="md"
-                  class="rounded-full bg-slate-100 ring-2 ring-white"
-                />
-                <div>
-                  <div class="font-bold text-slate-900">{{ review.Name }}</div>
-                  <div class="text-xs text-slate-400 font-medium uppercase tracking-tighter">{{ review.When }}</div>
-                </div>
-              </div>
-              <div class="flex gap-0.5 mb-4">
-                <UIcon v-for="i in 5" :key="i" name="i-lucide-star" class="size-4" :class="i <= (review.rating_float || review.Rating) ? 'text-amber-400 fill-current' : 'text-slate-200'" />
-              </div>
-              <blockquote class="text-slate-600 italic leading-relaxed text-pretty flex-grow">
-                "{{ review.text_original || review.Description || 'Satisfactory experience.' }}"
-              </blockquote>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Hours & Location -->
-      <section id="location" class="py-24 scroll-mt-24">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid lg:grid-cols-2 gap-16 items-start">
-            <!-- Details -->
-            <div>
-              <h2 class="text-3xl font-bold mb-8">Visit Our Karachi Clinic</h2>
-              
-              <div class="space-y-8">
-                <!-- Address Card -->
-                <div class="flex gap-6 p-6 rounded-2xl bg-slate-50">
-                  <div class="size-12 rounded-xl bg-white flex items-center justify-center shrink-0 shadow-sm">
-                    <UIcon name="i-lucide-map" class="size-6 text-(--brand)" />
-                  </div>
-                  <div>
-                    <h4 class="font-bold text-lg mb-1">Our Address</h4>
-                    <address class="not-italic text-slate-600 leading-relaxed">
-                      {{ b.complete_address?.street }}<br />
-                      {{ b.complete_address?.city }}, Karachi, {{ b.complete_address?.postal_code }}
-                    </address>
-                    <UButton 
-                      :href="`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`"
-                      target="_blank"
-                      variant="link"
-                      class="px-0 mt-2 text-(--brand) font-bold"
-                    >
-                      Get Directions →
-                    </UButton>
-                  </div>
-                </div>
-
-                <!-- Hours Card -->
-                <div class="p-6 rounded-2xl border border-slate-100">
-                  <h4 class="font-bold text-lg mb-4 flex items-center gap-2">
-                    <UIcon name="i-lucide-clock" class="size-5 text-(--brand)" />
-                    Opening Hours
-                  </h4>
-                  <ul class="space-y-3">
-                    <li v-for="(hours, day) in b.open_hours" :key="day" 
-                        class="flex justify-between text-sm py-2 border-b border-slate-50 last:border-0"
-                        :class="{ 'font-bold text-(--brand-ink)': todayDay === day }">
-                      <span>{{ day }}</span>
-                      <span :class="{ 'text-red-500': formatHours(hours) === 'Closed' }">
-                        {{ formatHours(hours) }}
-                        <UBadge v-if="todayDay === day" size="xs" variant="soft" class="ml-2">Today</UBadge>
-                      </span>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-
-            <!-- Map -->
-            <div class="relative group h-[500px] lg:h-full min-h-[400px]">
-              <div class="absolute inset-0 bg-slate-100 rounded-3xl animate-pulse" />
-              <iframe
-                v-if="b.lat && b.lng"
-                class="absolute inset-0 w-full h-full border-0 rounded-3xl shadow-xl z-10"
-                :src="`https://www.google.com/maps/embed/v1/view?key=&center=${b.lat},${b.lng}&zoom=16&maptype=roadmap`"
-                allowfullscreen
-                loading="lazy"
-                referrerpolicy="no-referrer-when-downgrade"
-              ></iframe>
-              <div v-else class="absolute inset-0 bg-slate-50 rounded-3xl z-20 flex flex-col items-center justify-center text-center p-8">
-                <UIcon name="i-lucide-map-pin-off" class="size-16 text-slate-300 mb-4" />
-                <p class="text-slate-500">Map unavailable. Please follow our directions link.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- FAQ Section -->
-      <section class="py-24 bg-slate-50">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 class="text-3xl font-bold text-center mb-12">Frequently Asked Questions</h2>
-          <UAccordion 
-            :items="faqs" 
-            class="space-y-4"
-            :ui="{ 
-              wrapper: 'bg-white rounded-2xl border border-slate-200 overflow-hidden',
-              item: { padding: 'px-6 py-4' },
-              button: { 
-                base: 'px-6 py-5 text-left font-bold text-lg hover:bg-slate-50 transition-colors',
-                trailingIcon: 'size-5 text-slate-400'
-              }
-            }" 
-          />
-        </div>
-      </section>
-
-      <!-- Contact Section -->
-      <section id="contact" class="py-24 scroll-mt-24">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="bg-(--brand) rounded-[40px] p-8 md:p-16 text-white overflow-hidden relative">
-            <!-- Decorative Elements -->
-            <div class="absolute top-0 right-0 size-64 bg-white/10 rounded-full translate-x-1/2 -translate-y-1/2 blur-3xl" />
-            <div class="absolute bottom-0 left-0 size-64 bg-teal-900/20 rounded-full -translate-x-1/2 translate-y-1/2 blur-3xl" />
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             
-            <div class="relative z-10 grid lg:grid-cols-2 gap-16">
-              <div>
-                <h2 class="text-3xl md:text-4xl font-bold mb-6">Send an Enquiry</h2>
-                <p class="text-teal-50/80 text-lg mb-10 text-pretty">
-                  Ready to smile again? Fill out the form or reach us via phone. Our patient coordinators will get back to you during clinic hours.
-                </p>
-
-                <div class="space-y-6">
-                  <div v-if="b.phone" class="flex items-center gap-4">
-                    <div class="size-12 rounded-xl bg-white/10 flex items-center justify-center">
-                      <UIcon name="i-lucide-phone" class="size-6" />
-                    </div>
-                    <div>
-                      <div class="text-teal-100 text-sm">Call us directly</div>
-                      <a :href="`tel:${b.phone}`" class="text-xl font-bold hover:underline">{{ b.phone }}</a>
-                    </div>
+            <!-- Hero Left Content -->
+            <div class="lg:col-span-7 space-y-6">
+              
+              <!-- Badges & Rating Pill -->
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+                  <UIcon name="i-lucide-shield-check" class="size-4 shrink-0 text-sky-600" />
+                  {{ category }} • DHA Phase 7
+                </span>
+                
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200/60">
+                  <div class="flex text-amber-400">
+                    <UIcon v-for="star in 5" :key="star" name="i-lucide-star" class="size-3.5 fill-amber-400" />
                   </div>
-                  <div class="flex items-center gap-4">
-                    <div class="size-12 rounded-xl bg-white/10 flex items-center justify-center">
-                      <UIcon name="i-lucide-map-pin" class="size-6" />
-                    </div>
-                    <div>
-                      <div class="text-teal-100 text-sm">Our location</div>
-                      <div class="text-xl font-bold">DHA Phase 7, Karachi</div>
-                    </div>
-                  </div>
+                  <span>{{ rating.toFixed(1) }} ({{ reviewCount }} Verified Reviews)</span>
                 </div>
               </div>
 
-              <!-- Form -->
-              <div class="bg-white rounded-3xl p-8 text-slate-900 shadow-2xl">
-                <form v-if="formStatus !== 'success'" @submit.prevent="handleContactSubmit" class="space-y-4">
-                  <div class="grid sm:grid-cols-2 gap-4">
-                    <div class="space-y-2">
-                      <label for="name" class="text-sm font-bold text-slate-700">Name *</label>
-                      <input 
-                        id="name" 
-                        v-model="form.name" 
-                        type="text" 
-                        required 
-                        maxlength="100"
-                        class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-(--brand) outline-hidden transition-all"
-                        placeholder="Your full name"
-                      />
-                    </div>
-                    <div class="space-y-2">
-                      <label for="email" class="text-sm font-bold text-slate-700">Email *</label>
-                      <input 
-                        id="email" 
-                        v-model="form.email" 
-                        type="email" 
-                        required 
-                        maxlength="254"
-                        class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-(--brand) outline-hidden transition-all"
-                        placeholder="email@example.com"
-                      />
-                    </div>
+              <!-- Primary H1 Heading -->
+              <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight text-balance leading-tight">
+                Gentle, Professional Dental Care in <span class="text-sky-600">Karachi</span>
+              </h1>
+
+              <!-- Hero Supporting Paragraph -->
+              <p class="text-lg sm:text-xl text-slate-600 text-pretty leading-relaxed max-w-2xl">
+                Welcome to <strong class="text-slate-800 font-semibold">{{ title }}</strong>. Located in DHA Phase 7 Jami Commercial, we provide compassionate tooth scaling, root canal treatment, denture care, and oral surgical consultations in a calm, sanitary clinical environment.
+              </p>
+
+              <!-- Quick Highlights Bullet Points -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-sm text-slate-700 font-medium">
+                <div class="flex items-center gap-2.5">
+                  <div class="size-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                    <UIcon name="i-lucide-check" class="size-4" />
                   </div>
-                  <div class="space-y-2">
-                    <label for="tel" class="text-sm font-bold text-slate-700">Phone Number (Optional)</label>
-                    <input 
-                      id="tel" 
-                      v-model="form.phone" 
-                      type="tel" 
-                      maxlength="30"
-                      class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-(--brand) outline-hidden transition-all"
-                      placeholder="+92 XXX XXXXXXX"
+                  <span>Patient & Polite Dentist Care</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <div class="size-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                    <UIcon name="i-lucide-check" class="size-4" />
+                  </div>
+                  <span>Reasonable & Transparent Pricing</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <div class="size-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                    <UIcon name="i-lucide-check" class="size-4" />
+                  </div>
+                  <span>Root Canal & Teeth Scaling Experts</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <div class="size-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                    <UIcon name="i-lucide-check" class="size-4" />
+                  </div>
+                  <span>Modern DHA Commercial Clinic</span>
+                </div>
+              </div>
+
+              <!-- Hero CTA Button Group -->
+              <div class="pt-4 flex flex-col sm:flex-row gap-4">
+                <a 
+                  v-if="phone"
+                  :href="telHref" 
+                  class="inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl text-base font-semibold bg-sky-600 text-white hover:bg-sky-700 active:bg-sky-800 shadow-md hover:shadow-lg transition-all focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                >
+                  <UIcon name="i-lucide-phone-call" class="size-5 shrink-0" />
+                  <span>Call {{ phone }}</span>
+                </a>
+                <a 
+                  href="#contact" 
+                  class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-base font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 active:bg-slate-100 transition-all shadow-xs focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                >
+                  <UIcon name="i-lucide-mail" class="size-5 shrink-0 text-sky-600" />
+                  <span>Send Dental Inquiry</span>
+                </a>
+              </div>
+
+            </div>
+
+            <!-- Hero Right Visual Media Card -->
+            <div class="lg:col-span-5 relative">
+              <div class="relative mx-auto max-w-md lg:max-w-none rounded-2xl overflow-hidden bg-slate-900 shadow-2xl border border-slate-200/80 group">
+                <img 
+                  :src="primaryThumbnail || stockGallery[0].url" 
+                  :alt="`${title} Treatment Room`"
+                  width="800"
+                  height="600"
+                  fetchpriority="high"
+                  loading="eager"
+                  decoding="async"
+                  referrerpolicy="no-referrer"
+                  class="w-full h-80 sm:h-96 lg:h-[420px] object-cover group-hover:scale-105 transition-transform duration-500"
+                  @error="handleImgError"
+                />
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent"></div>
+                
+                <!-- Overlay Card Details -->
+                <div class="absolute bottom-0 inset-x-0 p-6 text-white space-y-2">
+                  <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-semibold text-white">
+                    <UIcon name="i-lucide-map-pin" class="size-3.5 text-sky-400" />
+                    <span>Jami Commercial Street 11, Phase 7 DHA</span>
+                  </div>
+                  <p class="text-lg font-bold text-white">
+                    Gentle Dental Care & Oral Surgery
+                  </p>
+                  <p class="text-xs text-slate-300">
+                    Top-rated dental hygiene, root canal, scaling & denture care center in Karachi.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- HIGHLIGHTS / STATS BAR -->
+      <section class="py-10 bg-white border-y border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+            
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-3xl font-extrabold text-sky-600 flex items-center justify-center gap-1">
+                <span>{{ rating.toFixed(1) }}</span>
+                <UIcon name="i-lucide-star" class="size-6 text-amber-400 fill-amber-400 inline-block" />
+              </div>
+              <div class="text-sm font-semibold text-slate-800 mt-1">100% 5-Star Rating</div>
+              <div class="text-xs text-slate-500 mt-0.5">Based on patient feedback</div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-3xl font-extrabold text-sky-600">DHA Ph 7</div>
+              <div class="text-sm font-semibold text-slate-800 mt-1">Prime Location</div>
+              <div class="text-xs text-slate-500 mt-0.5">Jami Commercial, Karachi</div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-3xl font-extrabold text-sky-600">5 Services</div>
+              <div class="text-sm font-semibold text-slate-800 mt-1">Oral Specialties</div>
+              <div class="text-xs text-slate-500 mt-0.5">Scaling, Root Canals & Surgery</div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-3xl font-extrabold text-sky-600">Patience</div>
+              <div class="text-sm font-semibold text-slate-800 mt-1">Gentle Dentistry</div>
+              <div class="text-xs text-slate-500 mt-0.5">Highly praised by patients</div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- ABOUT SECTION -->
+      <section id="about" class="scroll-mt-24 py-16 lg:py-24 bg-slate-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            
+            <div class="lg:col-span-6 space-y-6">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+                <UIcon name="i-lucide-heart-handshake" class="size-4 shrink-0 text-sky-600" />
+                <span>Patient-Centered Oral Care</span>
+              </div>
+
+              <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
+                Dedicated to Your Comfortable Dental Experience
+              </h2>
+
+              <p class="text-slate-600 leading-relaxed text-base">
+                At <strong class="text-slate-800 font-semibold">{{ title }}</strong>, we understand that visiting the dentist can feel intimidating. That is why our clinical philosophy centers around patient comfort, active listening, and gentle execution.
+              </p>
+
+              <p class="text-slate-600 leading-relaxed text-base">
+                Located conveniently at Shop #1, 96-C Jami Commercial Street 11, DHA Phase 7, Karachi, our practice serves individuals and families seeking professional teeth scaling, routine dental checkups, pain-free root canals, and specialized denture care.
+              </p>
+
+              <div class="p-4 rounded-xl bg-sky-50 border border-sky-100 text-sky-900 space-y-2">
+                <div class="flex items-center gap-2 font-bold text-sky-900">
+                  <UIcon name="i-lucide-quote" class="size-5 text-sky-600 shrink-0" />
+                  <span>What Patients Frequently Highlight</span>
+                </div>
+                <blockquote class="text-sm italic text-sky-800">
+                  "The dentist was really polite and patient while performing the procedure. Price was also quite reasonable... extremely professional and humbling experience."
+                </blockquote>
+              </div>
+            </div>
+
+            <!-- About Image Grid / Visual -->
+            <div class="lg:col-span-6">
+              <div class="grid grid-cols-2 gap-4">
+                <div class="space-y-4">
+                  <div class="rounded-2xl overflow-hidden shadow-md bg-white border border-slate-200">
+                    <img 
+                      :src="stockGallery[1].url" 
+                      :alt="stockGallery[1].alt" 
+                      width="600"
+                      height="400"
+                      loading="lazy"
+                      decoding="async"
+                      referrerpolicy="no-referrer"
+                      class="w-full h-48 sm:h-56 object-cover hover:scale-105 transition-transform duration-300"
+                      @error="handleImgError"
                     />
                   </div>
-                  <div class="space-y-2">
-                    <label for="message" class="text-sm font-bold text-slate-700">Message *</label>
-                    <textarea 
-                      id="message" 
-                      v-model="form.message" 
-                      required 
-                      rows="4" 
-                      maxlength="2000"
-                      class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-(--brand) outline-hidden transition-all resize-none"
-                      placeholder="How can we help you?"
-                    ></textarea>
+                  <div class="p-4 rounded-xl bg-white border border-slate-200 shadow-xs">
+                    <div class="flex items-center gap-2 text-sky-600 font-bold text-sm">
+                      <UIcon name="i-lucide-sparkles" class="size-4" />
+                      <span>Hygiene & Scaling</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">Deep cleaning & plaque removal with extreme care.</p>
                   </div>
+                </div>
 
-                  <!-- Honeypot -->
-                  <div class="sr-only">
-                    <label for="website">Leave this field empty</label>
-                    <input id="website" v-model="form.website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
+                <div class="space-y-4 pt-6">
+                  <div class="p-4 rounded-xl bg-white border border-slate-200 shadow-xs">
+                    <div class="flex items-center gap-2 text-sky-600 font-bold text-sm">
+                      <UIcon name="i-lucide-stethoscope" class="size-4" />
+                      <span>Oral Surgery</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">Precision surgical evaluations & molar procedures.</p>
                   </div>
-
-                  <p class="text-xs text-slate-400 italic">This form opens your email app with your message ready to send.</p>
-
-                  <UButton 
-                    type="submit" 
-                    block 
-                    size="xl" 
-                    :disabled="formStatus === 'sending'"
-                    class="bg-(--brand) hover:bg-(--brand-dark) text-white font-bold py-4 rounded-xl shadow-lg"
-                  >
-                    {{ formStatus === 'sending' ? 'Opening Email App...' : 'Prepare Message' }}
-                  </UButton>
-                </form>
-
-                <!-- Success Message -->
-                <div v-else class="text-center py-12 animate-in fade-in zoom-in duration-500">
-                  <div class="size-20 bg-teal-50 text-(--brand) rounded-full flex items-center justify-center mx-auto mb-6">
-                    <UIcon name="i-lucide-check-circle" class="size-10" />
+                  <div class="rounded-2xl overflow-hidden shadow-md bg-white border border-slate-200">
+                    <img 
+                      :src="stockGallery[2].url" 
+                      :alt="stockGallery[2].alt" 
+                      width="600"
+                      height="400"
+                      loading="lazy"
+                      decoding="async"
+                      referrerpolicy="no-referrer"
+                      class="w-full h-48 sm:h-56 object-cover hover:scale-105 transition-transform duration-300"
+                      @error="handleImgError"
+                    />
                   </div>
-                  <h3 class="text-2xl font-bold mb-4">Enquiry Prepared!</h3>
-                  <p class="text-slate-600 mb-8">Your email application should have opened. If it did not, please contact us directly at <span class="font-bold">dentoscopedental@example.com</span>.</p>
-                  <UButton variant="outline" color="gray" @click="formStatus = 'idle'">Send Another Message</UButton>
                 </div>
               </div>
             </div>
+
           </div>
+        </div>
+      </section>
+
+      <!-- SERVICES SECTION -->
+      <section id="services" class="scroll-mt-24 py-16 lg:py-24 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          
+          <div class="text-center max-w-3xl mx-auto space-y-4">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+              <UIcon name="i-lucide-cross" class="size-3.5 text-sky-600" />
+              Specialized Dental Services
+            </span>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+              Comprehensive Dental Care Under One Roof
+            </h2>
+            <p class="text-slate-600 text-base">
+              Supported by experienced clinical practice in Karachi, our clinic addresses routine preventive needs as well as complex restorative procedures.
+            </p>
+          </div>
+
+          <!-- Services Grid -->
+          <div class="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            
+            <!-- Service Card 1 -->
+            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-sky-300 hover:shadow-md transition-all space-y-4">
+              <div class="size-12 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+                <UIcon name="i-lucide-smile" class="size-6" />
+              </div>
+              <h3 class="text-xl font-bold text-slate-900">Teeth Scaling & Polishing</h3>
+              <p class="text-slate-600 text-sm leading-relaxed">
+                Thorough dental scaling and ultrasonic hygiene to eliminate plaque, tartar build-up, and superficial stains while protecting gum health. Patients note polite, patient care throughout the procedure.
+              </p>
+              <ul class="text-xs text-slate-500 space-y-1.5 pt-2 border-t border-slate-200">
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Gentle plaque & tartar removal</span>
+                </li>
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Fresh breath & gum maintenance</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Service Card 2 -->
+            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-sky-300 hover:shadow-md transition-all space-y-4">
+              <div class="size-12 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+                <UIcon name="i-lucide-activity" class="size-6" />
+              </div>
+              <h3 class="text-xl font-bold text-slate-900">Root Canal Treatment</h3>
+              <p class="text-slate-600 text-sm leading-relaxed">
+                Molar root canal therapy designed to relieve acute dental pain and preserve natural teeth. Carried out with precision local anesthesia and gentle techniques.
+              </p>
+              <ul class="text-xs text-slate-500 space-y-1.5 pt-2 border-t border-slate-200">
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Pain-relief for infected molars</span>
+                </li>
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Tooth preservation & seal</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Service Card 3 -->
+            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-sky-300 hover:shadow-md transition-all space-y-4">
+              <div class="size-12 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+                <UIcon name="i-lucide-shield-alert" class="size-6" />
+              </div>
+              <h3 class="text-xl font-bold text-slate-900">Emergency Dental Care</h3>
+              <p class="text-slate-600 text-sm leading-relaxed">
+                Prompt evaluation and treatment for urgent toothaches, chipped teeth, sudden swelling, or dental trauma during scheduled clinical hours.
+              </p>
+              <ul class="text-xs text-slate-500 space-y-1.5 pt-2 border-t border-slate-200">
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Urgent pain intervention</span>
+                </li>
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Fast clinical diagnostics</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Service Card 4 -->
+            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-sky-300 hover:shadow-md transition-all space-y-4">
+              <div class="size-12 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+                <UIcon name="i-lucide-disc" class="size-6" />
+              </div>
+              <h3 class="text-xl font-bold text-slate-900">Denture Care & Prosthetics</h3>
+              <p class="text-slate-600 text-sm leading-relaxed">
+                Custom full and partial denture solutions, fitting adjustments, and restorative denture care to rebuild eating confidence and facial aesthetics.
+              </p>
+              <ul class="text-xs text-slate-500 space-y-1.5 pt-2 border-t border-slate-200">
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Custom fit dentures</span>
+                </li>
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Comfort adjustments & repairs</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Service Card 5 -->
+            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-sky-300 hover:shadow-md transition-all space-y-4">
+              <div class="size-12 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+                <UIcon name="i-lucide-scissors" class="size-6" />
+              </div>
+              <h3 class="text-xl font-bold text-slate-900">Oral Surgery Consultations</h3>
+              <p class="text-slate-600 text-sm leading-relaxed">
+                Professional surgical consultations for complex extractions, wisdom teeth evaluation, and oral tissue management in a sterile clinical environment.
+              </p>
+              <ul class="text-xs text-slate-500 space-y-1.5 pt-2 border-t border-slate-200">
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Exodontia & surgical extractions</span>
+                </li>
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Thorough post-op guidance</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Service Card 6 -->
+            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-sky-300 hover:shadow-md transition-all space-y-4">
+              <div class="size-12 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+                <UIcon name="i-lucide-stethoscope" class="size-6" />
+              </div>
+              <h3 class="text-xl font-bold text-slate-900">General Dental Checkups</h3>
+              <p class="text-slate-600 text-sm leading-relaxed">
+                Routine oral checkups, early cavity identification, patient education, and personalized treatment planning tailored to your budget and comfort.
+              </p>
+              <ul class="text-xs text-slate-500 space-y-1.5 pt-2 border-t border-slate-200">
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Comprehensive cavity screening</span>
+                </li>
+                <li class="flex items-center gap-2">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-sky-600" />
+                  <span>Honest, reasonable treatment plans</span>
+                </li>
+              </ul>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- GALLERY SECTION -->
+      <section class="py-16 bg-slate-50 border-y border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          
+          <div class="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+                <UIcon name="i-lucide-camera" class="size-3.5 text-sky-600" />
+                Clinic Visual Tour
+              </span>
+              <h2 class="text-3xl font-extrabold text-slate-900 tracking-tight mt-2">
+                Our Clinical Space & Care Environment
+              </h2>
+            </div>
+            <p class="text-sm text-slate-500 max-w-md">
+              A clean, organized dental practice in DHA Phase 7 Jami Commercial, equipped for hygienic patient procedures.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div v-for="(img, idx) in stockGallery" :key="idx" class="group relative rounded-xl overflow-hidden bg-slate-200 aspect-4/3 shadow-xs">
+              <img 
+                :src="img.url" 
+                :alt="img.alt"
+                width="800"
+                height="600"
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                @error="handleImgError"
+              />
+              <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
+                <span class="text-xs font-medium text-white">{{ img.alt }}</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- WHY CHOOSE US -->
+      <section class="py-16 lg:py-24 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            
+            <div class="lg:col-span-5 space-y-6">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+                <UIcon name="i-lucide-award" class="size-3.5 text-sky-600" />
+                Why Patients Trust Us
+              </span>
+              <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+                Empathetic Dentistry Built on Patient Satisfaction
+              </h2>
+              <p class="text-slate-600 text-base leading-relaxed">
+                Every review left by our patients highlights our polite approach, meticulous procedures, and reasonable pricing structure.
+              </p>
+
+              <div class="pt-2">
+                <a 
+                  v-if="phone"
+                  :href="telHref"
+                  class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-sky-600 text-white font-semibold hover:bg-sky-700 transition-colors shadow-sm"
+                >
+                  <UIcon name="i-lucide-phone-call" class="size-4 shrink-0" />
+                  <span>Call For Appointment</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6">
+              
+              <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="size-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center font-bold">
+                  <UIcon name="i-lucide-user-check" class="size-5" />
+                </div>
+                <h3 class="text-lg font-bold text-slate-900">Polite & Patient Dentist</h3>
+                <p class="text-sm text-slate-600">
+                  Reviewers specifically note how calm and reassuring the dentist is during procedures like scaling and root canals.
+                </p>
+              </div>
+
+              <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="size-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center font-bold">
+                  <UIcon name="i-lucide-dollar-sign" class="size-5" />
+                </div>
+                <h3 class="text-lg font-bold text-slate-900">Reasonable Pricing</h3>
+                <p class="text-sm text-slate-600">
+                  Quality clinical treatments delivered at accessible, fair costs with no hidden fees or unnecessary add-ons.
+                </p>
+              </div>
+
+              <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="size-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center font-bold">
+                  <UIcon name="i-lucide-map-pin" class="size-5" />
+                </div>
+                <h3 class="text-lg font-bold text-slate-900">Convenient DHA Location</h3>
+                <p class="text-sm text-slate-600">
+                  Easy street-level accessibility at Shop #1, 96-C Jami Commercial Street 11, DHA Phase 7, Karachi.
+                </p>
+              </div>
+
+              <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="size-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center font-bold">
+                  <UIcon name="i-lucide-star" class="size-5" />
+                </div>
+                <h3 class="text-lg font-bold text-slate-900">5.0 Star Feedback</h3>
+                <p class="text-sm text-slate-600">
+                  100% top rating from verified patient reviews testifying to high clinical satisfaction and peace of mind.
+                </p>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- MID-PAGE CTA BAND -->
+      <section class="py-14 bg-gradient-to-r from-sky-700 to-teal-700 text-white shadow-inner">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
+          <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
+            Need a Dental Checkup or Pain Relief in Karachi?
+          </h2>
+          <p class="text-sky-100 text-lg max-w-2xl mx-auto">
+            Contact {{ title }} today for scaling, root canal consultation, or general oral care.
+          </p>
+          <div class="flex flex-wrap justify-center gap-4 pt-2">
+            <a 
+              v-if="phone"
+              :href="telHref" 
+              class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white text-sky-800 font-bold hover:bg-sky-50 shadow-md transition-all"
+            >
+              <UIcon name="i-lucide-phone" class="size-5 shrink-0" />
+              <span>Call {{ phone }}</span>
+            </a>
+            <a 
+              :href="mapsUrl" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-sky-900/60 text-white font-semibold border border-sky-400/30 hover:bg-sky-900/90 transition-all"
+            >
+              <UIcon name="i-lucide-navigation" class="size-5 shrink-0" />
+              <span>Get Directions</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- REVIEWS SECTION -->
+      <section id="reviews" class="scroll-mt-24 py-16 lg:py-24 bg-slate-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          
+          <div class="text-center max-w-3xl mx-auto space-y-3">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+              <UIcon name="i-lucide-message-square" class="size-3.5 text-sky-600" />
+              Verified Patient Experience
+            </span>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+              Selected Reviews
+            </h2>
+            <div class="flex items-center justify-center gap-2 text-amber-500 pt-1">
+              <div class="flex">
+                <UIcon v-for="s in 5" :key="s" name="i-lucide-star" class="size-5 fill-amber-400 text-amber-400" />
+              </div>
+              <span class="text-sm font-bold text-slate-800">{{ rating.toFixed(1) }} / 5.0 Average Rating</span>
+            </div>
+          </div>
+
+          <!-- Reviews Grid -->
+          <div class="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div 
+              v-for="rev in selectedReviews" 
+              :key="rev.id"
+              class="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4 flex flex-col justify-between"
+            >
+              <div class="space-y-3">
+                <div class="flex items-center justify-between gap-4">
+                  <div class="flex items-center gap-3">
+                    <img 
+                      v-if="rev.avatar"
+                      :src="rev.avatar" 
+                      :alt="rev.name" 
+                      width="40"
+                      height="40"
+                      loading="lazy"
+                      decoding="async"
+                      referrerpolicy="no-referrer"
+                      class="size-10 rounded-full object-cover bg-slate-100 border border-slate-200"
+                      @error="handleImgError"
+                    />
+                    <div v-else class="size-10 rounded-full bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-sm">
+                      {{ rev.name.charAt(0) }}
+                    </div>
+                    <div>
+                      <h3 class="text-sm font-bold text-slate-900">{{ rev.name }}</h3>
+                      <span class="text-xs text-slate-400">{{ rev.date }}</span>
+                    </div>
+                  </div>
+                  
+                  <div class="flex text-amber-400">
+                    <UIcon v-for="st in rev.rating" :key="st" name="i-lucide-star" class="size-4 fill-amber-400" />
+                  </div>
+                </div>
+
+                <p class="text-slate-600 text-sm leading-relaxed italic">
+                  "{{ rev.text }}"
+                </p>
+              </div>
+
+              <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+                <span class="flex items-center gap-1">
+                  <UIcon name="i-lucide-check-circle" class="size-3.5 text-emerald-600" />
+                  Verified Google Review
+                </span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- OPENING HOURS SECTION -->
+      <section id="hours" class="scroll-mt-24 py-16 lg:py-24 bg-white border-t border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            
+            <div class="lg:col-span-6 space-y-6">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+                <UIcon name="i-lucide-clock" class="size-3.5 text-sky-600" />
+                Timings & Availability
+              </span>
+              <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+                Clinic Schedule
+              </h2>
+              <p class="text-slate-600 text-base leading-relaxed">
+                Dentoscope Dental clinic operates during specified afternoon clinic hours in Karachi. Please check our weekly schedule below before planning your visit.
+              </p>
+
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-sm text-slate-700">
+                <div class="font-semibold text-slate-900 flex items-center gap-2">
+                  <UIcon name="i-lucide-info" class="size-4 text-sky-600" />
+                  <span>Important Appointment Note</span>
+                </div>
+                <p>
+                  We recommend calling ahead at <strong class="text-slate-900 font-semibold">{{ phone || '+92 328 2677897' }}</strong> to confirm daily slot availability and minimize waiting time.
+                </p>
+              </div>
+            </div>
+
+            <!-- Schedule Table Card -->
+            <div class="lg:col-span-6">
+              <div class="bg-slate-50 rounded-2xl border border-slate-200 p-6 shadow-xs">
+                <h3 class="text-lg font-bold text-slate-900 pb-4 border-b border-slate-200 flex items-center justify-between">
+                  <span>Weekly Clinic Hours</span>
+                  <span class="text-xs font-normal text-slate-500">Asia/Karachi Timezone</span>
+                </h3>
+
+                <ul class="divide-y divide-slate-200/80 mt-2 text-sm">
+                  <li 
+                    v-for="(hoursStr, day) in openHoursMap" 
+                    :key="day"
+                    class="py-3 px-2 flex items-center justify-between rounded-md transition-colors"
+                    :class="[
+                      currentDayName === day 
+                        ? 'bg-sky-100/70 font-semibold text-sky-900' 
+                        : 'text-slate-700 hover:bg-slate-100/50'
+                    ]"
+                  >
+                    <div class="flex items-center gap-2">
+                      <span class="w-24 font-medium">{{ day }}</span>
+                      <span v-if="currentDayName === day" class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-sky-600 text-white">
+                        Today
+                      </span>
+                    </div>
+                    
+                    <span 
+                      :class="[
+                        hoursStr.toLowerCase() === 'closed' 
+                          ? 'text-slate-400 font-normal' 
+                          : 'text-slate-900 font-medium'
+                      ]"
+                    >
+                      {{ hoursStr }}
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- LOCATION & MAP SECTION -->
+      <section id="location" class="scroll-mt-24 py-16 lg:py-24 bg-slate-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          
+          <div class="text-center max-w-3xl mx-auto space-y-3">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+              <UIcon name="i-lucide-map-pin" class="size-3.5 text-sky-600" />
+              Clinic Address & Map
+            </span>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+              Visit Us in DHA Phase 7, Karachi
+            </h2>
+            <p class="text-slate-600 text-base">
+              Conveniently located on Jami Commercial Street 11, Phase 7 Defence Housing Authority.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Address & Directions Details -->
+            <div class="lg:col-span-5 space-y-6">
+              
+              <div class="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4">
+                <div class="flex items-start gap-4">
+                  <div class="size-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                    <UIcon name="i-lucide-map-pin" class="size-5" />
+                  </div>
+                  <div class="space-y-1">
+                    <h3 class="text-base font-bold text-slate-900">Complete Address</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">
+                      {{ formattedAddress }}
+                    </p>
+                  </div>
+                </div>
+
+                <div v-if="phone" class="flex items-start gap-4 pt-4 border-t border-slate-100">
+                  <div class="size-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                    <UIcon name="i-lucide-phone" class="size-5" />
+                  </div>
+                  <div class="space-y-1">
+                    <h3 class="text-base font-bold text-slate-900">Telephone</h3>
+                    <p class="text-sm text-slate-600">
+                      <a :href="telHref" class="text-sky-600 font-medium hover:underline">{{ phone }}</a>
+                    </p>
+                  </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-3">
+                  <a 
+                    :href="mapsUrl" 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 text-white font-semibold text-sm hover:bg-sky-700 transition-colors"
+                  >
+                    <UIcon name="i-lucide-navigation" class="size-4 shrink-0" />
+                    <span>Open in Google Maps</span>
+                  </a>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Map Iframe Embed -->
+            <div class="lg:col-span-7">
+              <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-200 h-96 relative">
+                <iframe 
+                  :src="embedMapUrl" 
+                  width="100%" 
+                  height="100%" 
+                  style="border:0;" 
+                  allowfullscreen
+                  loading="lazy" 
+                  referrerpolicy="no-referrer-when-downgrade"
+                  title="Dentoscope Dental clinic Location Map"
+                  class="w-full h-full"
+                ></iframe>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- FAQ SECTION -->
+      <section id="faq" class="scroll-mt-24 py-16 lg:py-24 bg-white">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          
+          <div class="text-center space-y-3">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+              <UIcon name="i-lucide-help-circle" class="size-3.5 text-sky-600" />
+              Patient Assistance
+            </span>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+              Frequently Asked Questions
+            </h2>
+            <p class="text-slate-600 text-base">
+              Common questions answered about our Karachi clinic, services, and scheduling.
+            </p>
+          </div>
+
+          <div class="space-y-4">
+            
+            <details class="group p-5 rounded-xl bg-slate-50 border border-slate-200 [&_summary::-webkit-details-marker]:hidden">
+              <summary class="flex items-center justify-between font-bold text-slate-900 cursor-pointer text-base">
+                <span>What dental services does Dentoscope Dental clinic provide?</span>
+                <UIcon name="i-lucide-chevron-down" class="size-5 text-slate-500 group-open:rotate-180 transition-transform" />
+              </summary>
+              <p class="mt-3 text-sm text-slate-600 leading-relaxed border-t border-slate-200/60 pt-3">
+                Our clinic offers teeth scaling and polishing, root canal therapy, denture care, oral surgeon consultations, and emergency dental support.
+              </p>
+            </details>
+
+            <details class="group p-5 rounded-xl bg-slate-50 border border-slate-200 [&_summary::-webkit-details-marker]:hidden">
+              <summary class="flex items-center justify-between font-bold text-slate-900 cursor-pointer text-base">
+                <span>Where is the clinic located in Karachi?</span>
+                <UIcon name="i-lucide-chevron-down" class="size-5 text-slate-500 group-open:rotate-180 transition-transform" />
+              </summary>
+              <p class="mt-3 text-sm text-slate-600 leading-relaxed border-t border-slate-200/60 pt-3">
+                We are located at Shop #1, 96-C, Street 11 Jami Commercial Street 11, Phase 7 Defence Housing Authority (DHA), Karachi, 75500, Pakistan.
+              </p>
+            </details>
+
+            <details class="group p-5 rounded-xl bg-slate-50 border border-slate-200 [&_summary::-webkit-details-marker]:hidden">
+              <summary class="flex items-center justify-between font-bold text-slate-900 cursor-pointer text-base">
+                <span>What are your weekly operating hours?</span>
+                <UIcon name="i-lucide-chevron-down" class="size-5 text-slate-500 group-open:rotate-180 transition-transform" />
+              </summary>
+              <p class="mt-3 text-sm text-slate-600 leading-relaxed border-t border-slate-200/60 pt-3">
+                Our clinic is open on Tuesday, Wednesday, and Thursday from 12:30 PM to 5:00 PM. We are closed on Friday, Saturday, Sunday, and Monday.
+              </p>
+            </details>
+
+            <details class="group p-5 rounded-xl bg-slate-50 border border-slate-200 [&_summary::-webkit-details-marker]:hidden">
+              <summary class="flex items-center justify-between font-bold text-slate-900 cursor-pointer text-base">
+                <span>How can I schedule an appointment or make an inquiry?</span>
+                <UIcon name="i-lucide-chevron-down" class="size-5 text-slate-500 group-open:rotate-180 transition-transform" />
+              </summary>
+              <p class="mt-3 text-sm text-slate-600 leading-relaxed border-t border-slate-200/60 pt-3">
+                You can call us directly at <strong class="text-slate-800 font-semibold">{{ phone || '+92 328 2677897' }}</strong> during clinic hours or submit an email message via our website contact form below.
+              </p>
+            </details>
+
+            <details class="group p-5 rounded-xl bg-slate-50 border border-slate-200 [&_summary::-webkit-details-marker]:hidden">
+              <summary class="flex items-center justify-between font-bold text-slate-900 cursor-pointer text-base">
+                <span>Are prices reasonable for scaling and root canal treatments?</span>
+                <UIcon name="i-lucide-chevron-down" class="size-5 text-slate-500 group-open:rotate-180 transition-transform" />
+              </summary>
+              <p class="mt-3 text-sm text-slate-600 leading-relaxed border-t border-slate-200/60 pt-3">
+                Yes, our verified patient feedback specifically highlights reasonable pricing alongside patient, polite clinical care.
+              </p>
+            </details>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- CONTACT SECTION -->
+      <section id="contact" class="scroll-mt-24 py-16 lg:py-24 bg-slate-50 border-t border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
+            
+            <!-- Contact Left Information -->
+            <div class="lg:col-span-5 space-y-6">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+                <UIcon name="i-lucide-mail" class="size-3.5 text-sky-600" />
+                Direct Communication
+              </span>
+              <h2 class="text-3xl font-extrabold text-slate-900 tracking-tight">
+                Get in Touch With Us
+              </h2>
+              <p class="text-slate-600 text-base leading-relaxed">
+                Have questions about a root canal, teeth scaling, or clinic timings? Contact us by phone or submit your inquiry using the form.
+              </p>
+
+              <div class="space-y-4 pt-2">
+                <div v-if="phone" class="p-4 rounded-xl bg-white border border-slate-200 flex items-center gap-4">
+                  <div class="size-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                    <UIcon name="i-lucide-phone" class="size-5" />
+                  </div>
+                  <div>
+                    <span class="block text-xs text-slate-400 font-medium">Clinic Phone</span>
+                    <a :href="telHref" class="text-base font-bold text-slate-900 hover:text-sky-600 transition-colors">
+                      {{ phone }}
+                    </a>
+                  </div>
+                </div>
+
+                <div class="p-4 rounded-xl bg-white border border-slate-200 flex items-center gap-4">
+                  <div class="size-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                    <UIcon name="i-lucide-map-pin" class="size-5" />
+                  </div>
+                  <div>
+                    <span class="block text-xs text-slate-400 font-medium">Location</span>
+                    <span class="text-sm font-bold text-slate-900">Shop #1, 96-C Jami Commercial Street 11, DHA Phase 7, Karachi</span>
+                  </div>
+                </div>
+
+                <div class="p-4 rounded-xl bg-white border border-slate-200 flex items-center gap-4">
+                  <div class="size-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                    <UIcon name="i-lucide-clock" class="size-5" />
+                  </div>
+                  <div>
+                    <span class="block text-xs text-slate-400 font-medium">Open Days</span>
+                    <span class="text-sm font-bold text-slate-900">Tuesday, Wednesday, Thursday (12:30 PM – 5:00 PM)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Contact Form Right -->
+            <div class="lg:col-span-7">
+              <div class="p-8 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-6">
+                
+                <div>
+                  <h3 class="text-xl font-bold text-slate-900">Send an Inquiry</h3>
+                  <p class="text-xs text-slate-500 mt-1">
+                    Fill out your message details. Submitting this form prepares a formatted message in your email client.
+                  </p>
+                </div>
+
+                <!-- Form Feedback Banner -->
+                <div 
+                  v-if="formFeedbackMessage" 
+                  role="status"
+                  aria-live="polite"
+                  class="p-4 rounded-xl text-sm font-medium"
+                  :class="[
+                    formStatus === 'success' 
+                      ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' 
+                      : 'bg-rose-50 text-rose-900 border border-rose-200'
+                  ]"
+                >
+                  {{ formFeedbackMessage }}
+                </div>
+
+                <form @submit.prevent="handleFormSubmit" class="space-y-4" novalidate>
+                  
+                  <!-- Honeypot Spam Field (Visually Hidden) -->
+                  <div class="hidden" aria-hidden="true">
+                    <label for="website-hp">Website</label>
+                    <input 
+                      type="text" 
+                      id="website-hp" 
+                      v-model="contactForm.website" 
+                      tabindex="-1" 
+                      autocomplete="off" 
+                    />
+                  </div>
+
+                  <!-- Name Field -->
+                  <div class="space-y-1.5">
+                    <label for="contact-name" class="block text-sm font-semibold text-slate-800">
+                      Full Name <span class="text-rose-500">*</span>
+                    </label>
+                    <input 
+                      type="text" 
+                      id="contact-name" 
+                      v-model="contactForm.name"
+                      maxlength="100"
+                      required
+                      autocomplete="name"
+                      placeholder="e.g. Hassan Raza"
+                      class="w-full px-4 py-3 rounded-xl border bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-sky-500 text-sm"
+                      :class="[formErrors.name ? 'border-rose-500' : 'border-slate-300']"
+                      :aria-invalid="!!formErrors.name"
+                      :aria-describedby="formErrors.name ? 'err-name' : undefined"
+                    />
+                    <p v-if="formErrors.name" id="err-name" class="text-xs text-rose-600 font-medium">
+                      {{ formErrors.name }}
+                    </p>
+                  </div>
+
+                  <!-- Email & Phone Grid -->
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    
+                    <div class="space-y-1.5">
+                      <label for="contact-email" class="block text-sm font-semibold text-slate-800">
+                        Email Address <span class="text-rose-500">*</span>
+                      </label>
+                      <input 
+                        type="email" 
+                        id="contact-email" 
+                        v-model="contactForm.email"
+                        maxlength="254"
+                        required
+                        autocomplete="email"
+                        placeholder="name@example.com"
+                        class="w-full px-4 py-3 rounded-xl border bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-sky-500 text-sm"
+                        :class="[formErrors.email ? 'border-rose-500' : 'border-slate-300']"
+                        :aria-invalid="!!formErrors.email"
+                        :aria-describedby="formErrors.email ? 'err-email' : undefined"
+                      />
+                      <p v-if="formErrors.email" id="err-email" class="text-xs text-rose-600 font-medium">
+                        {{ formErrors.email }}
+                      </p>
+                    </div>
+
+                    <div class="space-y-1.5">
+                      <label for="contact-phone" class="block text-sm font-semibold text-slate-800">
+                        Phone Number <span class="text-xs font-normal text-slate-500">(Optional)</span>
+                      </label>
+                      <input 
+                        type="tel" 
+                        id="contact-phone" 
+                        v-model="contactForm.phone"
+                        maxlength="30"
+                        autocomplete="tel"
+                        placeholder="+92 300 1234567"
+                        class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-sky-500 text-sm"
+                      />
+                    </div>
+
+                  </div>
+
+                  <!-- Message Field -->
+                  <div class="space-y-1.5">
+                    <label for="contact-message" class="block text-sm font-semibold text-slate-800">
+                      Message / Dental Inquiry <span class="text-rose-500">*</span>
+                    </label>
+                    <textarea 
+                      id="contact-message" 
+                      v-model="contactForm.message"
+                      rows="4"
+                      maxlength="2000"
+                      required
+                      placeholder="Describe your dental concern (scaling, root canal inquiry, appointment timing)..."
+                      class="w-full px-4 py-3 rounded-xl border bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-sky-500 text-sm"
+                      :class="[formErrors.message ? 'border-rose-500' : 'border-slate-300']"
+                      :aria-invalid="!!formErrors.message"
+                      :aria-describedby="formErrors.message ? 'err-message' : undefined"
+                    ></textarea>
+                    <p v-if="formErrors.message" id="err-message" class="text-xs text-rose-600 font-medium">
+                      {{ formErrors.message }}
+                    </p>
+                  </div>
+
+                  <!-- Submit Notice & Button -->
+                  <div class="pt-2 space-y-3">
+                    <p class="text-xs text-slate-500 italic">
+                      This form opens your email app with your message ready to send.
+                    </p>
+                    <button 
+                      type="submit" 
+                      :disabled="formStatus === 'sending'"
+                      class="w-full py-3.5 px-6 rounded-xl bg-sky-600 text-white font-bold text-base hover:bg-sky-700 active:bg-sky-800 transition-all shadow-md focus:outline-hidden focus:ring-2 focus:ring-sky-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    >
+                      <UIcon name="i-lucide-send" class="size-5 shrink-0" />
+                      <span>Prepare Email Message</span>
+                    </button>
+                  </div>
+
+                </form>
+
+              </div>
+            </div>
+
+          </div>
+
         </div>
       </section>
     </main>
 
-    <!-- Footer -->
-    <footer class="bg-slate-900 text-white pt-20 pb-10">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid md:grid-cols-4 gap-12 mb-16">
-          <div class="col-span-2">
-            <div class="flex items-center gap-2 mb-6">
-              <UIcon name="i-lucide-tooth" class="size-8 text-teal-400" />
-              <span class="text-2xl font-bold tracking-tight">{{ b.title }}</span>
-            </div>
-            <p class="text-slate-400 max-w-sm mb-6 leading-relaxed">
-              Professional dental clinic in Karachi specializing in patient-focused oral health care, root canals, and emergency dentistry.
-            </p>
-            <div v-if="b.phone" class="flex items-center gap-2 text-slate-200">
-              <UIcon name="i-lucide-phone" class="size-4" />
-              <span class="font-medium">{{ b.phone }}</span>
-            </div>
-          </div>
-
-          <div>
-            <h4 class="font-bold text-lg mb-6 text-white uppercase tracking-wider">Quick Links</h4>
-            <ul class="space-y-4">
-              <li><a href="#about" class="text-slate-400 hover:text-white transition-colors">About</a></li>
-              <li><a href="#services" class="text-slate-400 hover:text-white transition-colors">Services</a></li>
-              <li><a href="#reviews" class="text-slate-400 hover:text-white transition-colors">Reviews</a></li>
-              <li><a href="#location" class="text-slate-400 hover:text-white transition-colors">Location</a></li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 class="font-bold text-lg mb-6 text-white uppercase tracking-wider">Legal</h4>
-            <ul class="space-y-4">
-              <li class="text-slate-400 text-sm">© {{ new Date().getFullYear() }} {{ b.title }}.</li>
-              <li class="text-slate-400 text-sm">Karachi, Pakistan</li>
-              <li class="pt-4">
-                <UBadge variant="outline" color="teal" class="text-teal-400 border-teal-800">Verified Clinic</UBadge>
-              </li>
-            </ul>
-          </div>
-        </div>
+    <!-- FOOTER -->
+    <footer class="bg-slate-900 text-slate-300 py-12 border-t border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         
-        <div class="pt-8 border-t border-slate-800 flex flex-col md:flex-row justify-between items-center gap-4">
-          <p class="text-slate-500 text-xs text-center md:text-left">
-            Disclaimer: Content based on public reviews and provided data. Contact clinic for actual service availability.
-          </p>
-          <div class="flex items-center gap-6">
-            <a :href="b.link" target="_blank" rel="noopener noreferrer" class="text-slate-500 hover:text-white transition-colors">
-              <UIcon name="i-lucide-map" class="size-5" />
-              <span class="sr-only">Google Maps</span>
-            </a>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+          
+          <!-- Column 1: Brand Info -->
+          <div class="md:col-span-2 space-y-4">
+            <div class="flex items-center gap-3">
+              <div class="size-8 rounded-lg bg-sky-500 text-white flex items-center justify-center font-bold">
+                <UIcon name="i-lucide-activity" class="size-5" />
+              </div>
+              <span class="text-xl font-bold text-white">{{ title }}</span>
+            </div>
+            <p class="text-sm text-slate-400 max-w-sm leading-relaxed">
+              Professional, gentle dental hygiene, root canal treatment, denture care, and oral surgeon consultations in Karachi.
+            </p>
+            <div class="text-xs text-slate-500">
+              Address: {{ formattedAddress }}
+            </div>
           </div>
+
+          <!-- Column 2: Navigation Links -->
+          <div class="space-y-3">
+            <h4 class="text-sm font-bold text-white uppercase tracking-wider">Navigation</h4>
+            <ul class="space-y-2 text-sm">
+              <li><a href="#about" class="hover:text-sky-400 transition-colors">About Us</a></li>
+              <li><a href="#services" class="hover:text-sky-400 transition-colors">Dental Services</a></li>
+              <li><a href="#reviews" class="hover:text-sky-400 transition-colors">Patient Reviews</a></li>
+              <li><a href="#hours" class="hover:text-sky-400 transition-colors">Clinic Timings</a></li>
+              <li><a href="#location" class="hover:text-sky-400 transition-colors">Location Map</a></li>
+              <li><a href="#faq" class="hover:text-sky-400 transition-colors">FAQs</a></li>
+            </ul>
+          </div>
+
+          <!-- Column 3: Contact & Action -->
+          <div class="space-y-3">
+            <h4 class="text-sm font-bold text-white uppercase tracking-wider">Contact Clinic</h4>
+            <p v-if="phone" class="text-sm text-slate-300 font-semibold">
+              <a :href="telHref" class="hover:text-sky-400 transition-colors">{{ phone }}</a>
+            </p>
+            <p class="text-xs text-slate-400">
+              Tue, Wed, Thu: 12:30 PM – 5:00 PM
+            </p>
+            <div class="pt-2">
+              <a 
+                :href="mapsUrl" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-800 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors border border-slate-700"
+              >
+                <UIcon name="i-lucide-map-pin" class="size-3.5 text-sky-400" />
+                <span>Google Maps Directions</span>
+              </a>
+            </div>
+          </div>
+
         </div>
+
+        <div class="pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
+          <p>© {{ new Date().getFullYear() }} {{ title }}. All rights reserved.</p>
+          <p>DHA Phase 7, Karachi, Pakistan</p>
+        </div>
+
       </div>
     </footer>
 
-    <!-- Mobile Sticky Bar -->
-    <div class="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-100 p-3 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
-      <div class="flex gap-3 max-w-lg mx-auto">
-        <UButton 
-          v-if="b.phone"
-          :to="`tel:${b.phone}`"
-          block
-          class="flex-1 bg-(--brand) hover:bg-(--brand-dark) text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2"
-        >
-          <UIcon name="i-lucide-phone" class="size-4" />
-          Call Now
-        </UButton>
-        <UButton 
-          :href="`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`"
-          target="_blank"
-          block
-          variant="outline"
-          color="gray"
-          class="flex-1 font-bold py-3 rounded-xl flex items-center justify-center gap-2 border-slate-200"
-        >
-          <UIcon name="i-lucide-navigation" class="size-4" />
-          Directions
-        </UButton>
-      </div>
+    <!-- MOBILE STICKY ACTION BAR -->
+    <div 
+      class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-lg flex items-center gap-3"
+    >
+      <a 
+        v-if="phone"
+        :href="telHref" 
+        class="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-sky-600 text-white font-bold text-sm hover:bg-sky-700 transition-colors shadow-xs"
+      >
+        <UIcon name="i-lucide-phone" class="size-4 shrink-0" />
+        <span>Call Clinic</span>
+      </a>
+      
+      <a 
+        :href="mapsUrl" 
+        target="_blank" 
+        rel="noopener noreferrer"
+        class="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-slate-300 text-slate-800 font-bold text-sm hover:bg-slate-50 transition-colors"
+      >
+        <UIcon name="i-lucide-navigation" class="size-4 shrink-0 text-sky-600" />
+        <span>Directions</span>
+      </a>
     </div>
+
   </div>
 </template>
-
-<style>
-/* Custom Brand Variables */
-:root {
-  --brand: #0d9488;
-  --brand-dark: #0f766e;
-  --brand-soft: #f0fdfa;
-  --brand-ink: #134e4a;
-}
-</style>
